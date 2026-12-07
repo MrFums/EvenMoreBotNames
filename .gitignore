@@ -8,6 +8,7 @@ dist/
 .vscode/
 *.user
 
-# Local only
+# Local only: this PC's SPT folder, build script and release notes
+spt-path.txt
 EvenMoreBotNames Files/
 build.ps1

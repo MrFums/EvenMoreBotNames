@@ -2,7 +2,7 @@
 
 Gives PMC bots and flea sellers 300,000 USEC and 300,000 BEAR names that look like real player names.
 
-For SPT 4.1.
+For SPT 5.0.
 
 ## Install
 

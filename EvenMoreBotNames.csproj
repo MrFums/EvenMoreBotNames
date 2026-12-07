@@ -14,13 +14,20 @@
         <PathMap>$(MSBuildProjectDirectory)=/_/</PathMap>
         <GenerateDependencyFile>false</GenerateDependencyFile>
         <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+
+        <!-- SPT 5.0 has no NuGet packages yet, so the server's own DLLs are referenced.
+             SPT folder comes from spt-path.txt (gitignored), or pass -p:SPTPath=... -->
+        <SPTPath Condition="'$(SPTPath)' == '' And Exists('$(MSBuildThisFileDirectory)spt-path.txt')">$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)spt-path.txt').Trim())</SPTPath>
+        <SPTRuntime>$(SPTPath)\SPT_Runtime</SPTRuntime>
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="SPTarkov.Common" Version="4.1.0" ExcludeAssets="runtime" PrivateAssets="all" />
-        <PackageReference Include="SPTarkov.DI" Version="4.1.0" ExcludeAssets="runtime" PrivateAssets="all" />
-        <PackageReference Include="SPTarkov.Reflection" Version="4.1.0" ExcludeAssets="runtime" PrivateAssets="all" />
-        <PackageReference Include="SPTarkov.Server.Core" Version="4.1.0" ExcludeAssets="runtime" PrivateAssets="all" />
+        <FrameworkReference Include="Microsoft.AspNetCore.App" />
+        <Reference Include="$(SPTRuntime)\SPTarkov.Common.dll" Private="false" />
+        <Reference Include="$(SPTRuntime)\SPTarkov.DI.dll" Private="false" />
+        <Reference Include="$(SPTRuntime)\SPTarkov.Reflection.dll" Private="false" />
+        <Reference Include="$(SPTRuntime)\SPTarkov.Server.Core.dll" Private="false" />
+        <Reference Include="$(SPTRuntime)\SemanticVersioning.dll" Private="false" />
     </ItemGroup>
 
     <ItemGroup>

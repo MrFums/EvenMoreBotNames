@@ -10,7 +10,6 @@ using SPTarkov.Server.Core.Helpers.Server;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Enums;
 using SPTarkov.Server.Core.Models.Spt.Config;
-using SPTarkov.Server.Core.Models.Spt.Tables;
 using SPTarkov.Server.Core.Servers;
 using SPTarkov.Server.Core.Services.Bot;
 using SPTarkov.Server.Core.Services.Ragfair;
@@ -40,7 +39,7 @@ public class NameFile
 [Injectable(TypePriority = OnLoadOrder.PostLoad + 10)]
 public class NameLoader(
     ISptLogger<NameLoader> logger,
-    BotTable botTable,
+    PmcConfig pmcConfig,
     ModHelper modHelper,
     BotHelper botHelper,
     BotConfig botConfig,
@@ -91,7 +90,7 @@ public class NameLoader(
 
         if (config.FixScavProfileNameCopy)
         {
-            RandomPmcNamePatch.Table = botTable;
+            RandomPmcNamePatch.Pools = pmcConfig.PmcNames;
             new RandomPmcNamePatch().Enable();
         }
 
@@ -103,8 +102,11 @@ public class NameLoader(
 
     private int AddNames(string modPath, string side, int limit, ModConfig config)
     {
-        if (!botTable.Types.TryGetValue(side, out var botType) || botType is null)
+        // SPT 5.0 keeps the PMC name pools in pmc.json (pmcNames.usec / pmcNames.bear), not in the
+        // usec/bear bot types like 4.1. PMC nicknames, flea sellers and flea buyers all read them.
+        if (!pmcConfig.PmcNames.TryGetValue(side, out var pool) || pool?.FirstNames is null)
         {
+            logger.Warning($"{Tag} SPT has no {side} PMC name pool");
             return 0;
         }
 
@@ -135,7 +137,7 @@ public class NameLoader(
                 .ToList();
         }
 
-        var firstNames = botType.FirstNames;
+        var firstNames = pool.FirstNames;
         if (config.ReplaceExistingNames)
         {
             firstNames.Clear();
@@ -231,11 +233,12 @@ public class NameLoader(
     }
 }
 
-// SPT copies both PMC name lists every time it names a player scav. This picks one without the copy.
+// SPT copies every PMC name pool into one list each time it gives a scav a player scav's main
+// profile name. This picks one name from the pools without the copy.
 [IgnoreAutoPatch]
 public class RandomPmcNamePatch : AbstractPatch
 {
-    internal static BotTable? Table;
+    internal static Dictionary<string, PmcNamePool>? Pools;
 
     protected override MethodBase? GetTargetMethod()
     {
@@ -245,16 +248,40 @@ public class RandomPmcNamePatch : AbstractPatch
     [PatchPrefix]
     public static bool Prefix(ref string __result)
     {
-        if (Table?.Types is not { } types
-            || !types.TryGetValue("usec", out var usecType) || usecType?.FirstNames is not { } usec
-            || !types.TryGetValue("bear", out var bearType) || bearType?.FirstNames is not { } bear
-            || usec.Count + bear.Count == 0)
+        if (Pools is not { } pools)
         {
             return true;
         }
 
-        var i = Random.Shared.Next(usec.Count + bear.Count);
-        __result = i < usec.Count ? usec[i] : bear[i - usec.Count];
-        return false;
+        var total = 0;
+        foreach (var pool in pools.Values)
+        {
+            total += pool?.FirstNames?.Count ?? 0;
+        }
+
+        if (total == 0)
+        {
+            return true;
+        }
+
+        var i = Random.Shared.Next(total);
+        foreach (var pool in pools.Values)
+        {
+            var names = pool?.FirstNames;
+            if (names is null)
+            {
+                continue;
+            }
+
+            if (i < names.Count)
+            {
+                __result = names[i];
+                return false;
+            }
+
+            i -= names.Count;
+        }
+
+        return true;
     }
 }
