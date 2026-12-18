@@ -12,3 +12,8 @@ dist/
 spt-path.txt
 EvenMoreBotNames Files/
 build.ps1
+
+# Local only (SPT 5.0 port): debug symbols, local SPT path, throwaway test folders
+*.pdb
+Spike/
+Probe/
